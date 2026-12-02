@@ -7,7 +7,8 @@ This project rebuilds the geometries (GeoJSON) of the geographical categories in
 
 But:
 
-3. we have to change the name `geographicalcategories2` into `geographicalcategories` in mongoDB Compass manually
+3. update the urls in `config.py` with [Contours administratifs](https://www.data.gouv.fr/datasets/contours-administratifs), [INSEE](https://www.insee.fr/fr/information/4802589) and [référentiel géographique](https://www.data.gouv.fr/datasets/referentiel-geographique-francais-communes-unites-urbaines-aires-urbaines-departements-academies-regions?tab=data).
+4. we have to change the name `geographicalcategories2` into `geographicalcategories` in mongoDB Compass manually
 
 ## Levels handled
 
@@ -25,7 +26,7 @@ Each function returns a dictionary `{originalId: GeoJSON}`.
 ## Project structure
 
 ```
-├── update_geojson.ipynb           # notebook: the steps, top to bottom
+├── update_geojson.ipynb  # notebook: the steps, top to bottom
 ├── config.py             # URLs, constants, file names, Mongo / API settings
 ├── fonctions_geo.py      # geometry building (get_uu, get_dep, get_aca, get_reg, get_pays)
 ├── fonctions_export.py   # replacement, MongoDB import, Paysage structures
