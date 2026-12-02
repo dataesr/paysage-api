@@ -3,6 +3,7 @@ FICHIER_CARTE = './carte.json'
 FICHIER_CARTE_UPDATE = 'carte_update.json'
 
 #Unités urbaines (INSEE)
+COM_URL = "https://www.data.gouv.fr/api/1/datasets/r/ea93b68a-9fcc-4f7d-bc82-55197d04f141"
 UU_URL = "https://www.insee.fr/fr/statistiques/fichier/4802589/fonds_uu2020_2026.zip"
 UU_HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.insee.fr/"}
 

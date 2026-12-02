@@ -5,15 +5,20 @@ This project rebuilds the geometries (GeoJSON) of the geographical categories in
 1. generates a `carte_update.json` file with the replaced geometries;
 2. imports it into MongoDB (`geographicalcategories2`);
 
+But:
+
+3. we have to change the name `geographicalcategories2` into `geographicalcategories` in mongoDB Compass manually
+
 ## Levels handled
 
-| Level        | Source                                                         | Function     |
-| ------------ | -------------------------------------------------------------- | ------------ |
-| `urbanUnity` | INSEE, 2020 urban unit boundaries                              | `get_uu()`   |
-| `department` | data.gouv.fr                                                   | `get_dep()`  |
-| `academy`    | Union of each academy's departments (data.gouv.fr links)       | `get_aca()`  |
-| `region`     | data.gouv.fr (+ `R00` = overseas territories grouped together) | `get_reg()`  |
-| `country`    | Natural Earth 1:10m                                            | `get_pays()` |
+| Level        | Source                                                           | Function     |
+| ------------ | ---------------------------------------------------------------- | ------------ |
+| `city`       | data.gouv.fr                                                     | `get_com()`  |
+| `urbanUnity` | Union of each urban unity's cities (INSEE 2020 urban unit links) | `get_uu()`   |
+| `department` | data.gouv.fr                                                     | `get_dep()`  |
+| `academy`    | Union of each academy's departments (data.gouv.fr links)         | `get_aca()`  |
+| `region`     | data.gouv.fr (+ `R00` = overseas territories grouped together)   | `get_reg()`  |
+| `country`    | Natural Earth 1:10m                                              | `get_pays()` |
 
 Each function returns a dictionary `{originalId: GeoJSON}`.
 
@@ -66,7 +71,7 @@ After each building step, a check cell (`ids_manquants`) lists the identifiers f
 
 ### Process a single level only
 
-At step 6, replace the full merge with the level you want:
+At step 7, replace the full merge with the level you want:
 
 ```python
 dict_all = dict_uu   # instead of dict_world | dict_uu | dict_dep | dict_aca | dict_reg

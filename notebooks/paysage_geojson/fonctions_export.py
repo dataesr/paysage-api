@@ -64,7 +64,6 @@ def dump_mongo(fichier):
     print(r.stderr.replace(u, "***"))
 
 #import de la carte depuis MongoDB
-
 def get_carte_mongo(db=MONGO_DB, collection=MONGO_COLLECTION_SOURCE, fichier=None):
     load_dotenv()
 
@@ -86,3 +85,25 @@ def get_carte_mongo(db=MONGO_DB, collection=MONGO_COLLECTION_SOURCE, fichier=Non
 
     print(len(df), "documents importés depuis", f"{db}.{collection}")
     return df
+
+#exporter geojson
+
+def save_geojson(dict_x, name):
+    import json
+
+    features = [
+        {
+            "type": "Feature",
+            "properties": {"code": code},
+            "geometry": geom,
+        }
+        for code, geom in dict_x.items()
+    ]
+
+    geojson = {
+        "type": "FeatureCollection",
+        "features": features,
+    }
+
+    with open(f"{name}.geojson", "w", encoding="utf-8") as f:
+        json.dump(geojson, f, ensure_ascii=False)
