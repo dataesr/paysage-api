@@ -10,7 +10,7 @@ import geopandas as gpd
 import shapely
 
 from config import (
-    UU_URL, UU_HEADERS, DEP_URL, ACA_DEP_URL, REG_URL, REG_OUTRE_MER,
+    COM_URL, UU_URL, UU_HEADERS, DEP_URL, ACA_DEP_URL, REG_URL, REG_OUTRE_MER,
     WORLD_URL, WORLD_COLS, LIST_MISSING,
 )
 
@@ -61,22 +61,48 @@ def join_geojson(x, aca_dep, dict_dep_geom):
 def ids_manquants(df, level, dict_geom):
     return [x for x in list(df[df.level == level].originalId) if x not in list(dict_geom.keys())]
 
+#Communes
+def get_com():
+    com = gpd.read_file(COM_URL)
+    com['originalId'] = com.loc[:,'code']
+    com.loc[:, 'geometry_com'] = com.loc[:, 'geometry'].apply(lambda g: json.loads(shapely.to_geojson(g)))
+
+    dict_com = dict(zip(com['originalId'], com['geometry_com']))
+    return dict_com
 
 #Unités urbaines
-def get_uu():
-    contenu = requests.get(UU_URL, headers=UU_HEADERS, timeout=180).content
+def get_uu(df,dict_com):
+    headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.insee.fr/"}
+    contenu = requests.get(UU_URL, headers=headers, timeout=180).content   
 
     with zipfile.ZipFile(io.BytesIO(contenu)) as z:
-        nom = [n for n in z.namelist() if n.endswith("uu2020_2026.zip") and "com_" not in n][0]
-        zip_uu = z.read(nom)
+        nom = [n for n in z.namelist() if n.endswith("com_uu2020_2026.zip") and "uu_" not in n][0]
+        zip_com = z.read(nom)  
 
-    uu = gpd.read_file(io.BytesIO(zip_uu))
-    uu = pd.DataFrame(uu.drop(columns='geometry')).assign(geometry=list(uu.geometry))
-    uu = uu.rename(columns={'uu2020': 'originalId', 'geometry': 'geometry_uu'})
-    uu.loc[:, 'geometry_uu'] = uu.loc[:, 'geometry_uu'].apply(lambda g: json.loads(shapely.to_geojson(g)))
+    df_com = gpd.read_file(io.BytesIO(zip_com))  
+    com_uu= df_com[['codgeo','uu2020']].drop_duplicates()
+    com_uu = pd.DataFrame(com_uu.groupby('uu2020')['codgeo'].apply(list)).reset_index()
+    com_uu = dict(zip(com_uu['uu2020'], com_uu['codgeo']))
 
-    dict_uu = dict(zip(uu['originalId'], uu['geometry_uu']))
-    return dict_uu
+    uu = df[df.level == 'urbanUnity'][['originalId', 'geometry']] 
+
+    # dictionnaire des communes en "geometry" valide
+    dict_com_geom = {k: only_polygons(to_valid(to_geom(v))) for k, v in dict_com.items()}
+
+    # jointures des communes en unités urbaines
+    uu['geometry'] = uu['originalId'].apply(lambda x: join_geojson(x, com_uu, dict_com_geom))
+
+    # geojson au meme format que l'ancien 
+    uu['geometry_uu'] = uu['geometry'].apply(
+        lambda g: json.loads(shapely.to_geojson(g)) if g is not None else None
+    )
+
+    print(Counter(type(v).__name__ for v in dict_com_geom.values()))
+    print("Clés manquantes :", {d for com in com_uu.values() for d in com if d not in dict_com_geom})
+    print("Unités urbaines sans géométrie :", uu.loc[uu['geometry'].isna(), 'originalId'].tolist())
+
+    dict_aca = dict(zip(uu['originalId'], uu['geometry_uu']))
+    return dict_aca
 
 
 #Départements

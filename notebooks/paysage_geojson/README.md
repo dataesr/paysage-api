@@ -5,22 +5,28 @@ This project rebuilds the geometries (GeoJSON) of the geographical categories in
 1. generates a `carte_update.json` file with the replaced geometries;
 2. imports it into MongoDB (`geographicalcategories2`);
 
+But:
+
+3. update the urls in `config.py` with [Contours administratifs](https://www.data.gouv.fr/datasets/contours-administratifs), [INSEE](https://www.insee.fr/fr/information/4802589) and [référentiel géographique](https://www.data.gouv.fr/datasets/referentiel-geographique-francais-communes-unites-urbaines-aires-urbaines-departements-academies-regions?tab=data).
+4. we have to change the name `geographicalcategories2` into `geographicalcategories` in mongoDB Compass manually
+
 ## Levels handled
 
-| Level        | Source                                                         | Function     |
-| ------------ | -------------------------------------------------------------- | ------------ |
-| `urbanUnity` | INSEE, 2020 urban unit boundaries                              | `get_uu()`   |
-| `department` | data.gouv.fr                                                   | `get_dep()`  |
-| `academy`    | Union of each academy's departments (data.gouv.fr links)       | `get_aca()`  |
-| `region`     | data.gouv.fr (+ `R00` = overseas territories grouped together) | `get_reg()`  |
-| `country`    | Natural Earth 1:10m                                            | `get_pays()` |
+| Level        | Source                                                           | Function     |
+| ------------ | ---------------------------------------------------------------- | ------------ |
+| `city`       | data.gouv.fr                                                     | `get_com()`  |
+| `urbanUnity` | Union of each urban unity's cities (INSEE 2020 urban unit links) | `get_uu()`   |
+| `department` | data.gouv.fr                                                     | `get_dep()`  |
+| `academy`    | Union of each academy's departments (data.gouv.fr links)         | `get_aca()`  |
+| `region`     | data.gouv.fr (+ `R00` = overseas territories grouped together)   | `get_reg()`  |
+| `country`    | Natural Earth 1:10m                                              | `get_pays()` |
 
 Each function returns a dictionary `{originalId: GeoJSON}`.
 
 ## Project structure
 
 ```
-├── update_geojson.ipynb           # notebook: the steps, top to bottom
+├── update_geojson.ipynb  # notebook: the steps, top to bottom
 ├── config.py             # URLs, constants, file names, Mongo / API settings
 ├── fonctions_geo.py      # geometry building (get_uu, get_dep, get_aca, get_reg, get_pays)
 ├── fonctions_export.py   # replacement, MongoDB import, Paysage structures
@@ -66,7 +72,7 @@ After each building step, a check cell (`ids_manquants`) lists the identifiers f
 
 ### Process a single level only
 
-At step 6, replace the full merge with the level you want:
+At step 7, replace the full merge with the level you want:
 
 ```python
 dict_all = dict_uu   # instead of dict_world | dict_uu | dict_dep | dict_aca | dict_reg
