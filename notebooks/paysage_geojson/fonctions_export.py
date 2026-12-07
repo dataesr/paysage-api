@@ -91,8 +91,6 @@ def get_carte_mongo(db=MONGO_DB, collection=MONGO_COLLECTION_SOURCE, fichier=Non
 #exporter geojson
 
 def save_geojson(dict_x, name):
-    import json
-
     features = [
         {
             "type": "Feature",
