@@ -10,7 +10,7 @@ import geopandas as gpd
 import shapely
 
 from config import (
-    COM_URL, UU_URL, UU_HEADERS, DEP_URL, ACA_DEP_URL, REG_URL, REG_OUTRE_MER,
+    COM_URL, DEP_URL, REF_GEO, REG_URL, REG_OUTRE_MER,
     WORLD_URL, WORLD_COLS, LIST_MISSING,
 )
 
@@ -45,7 +45,7 @@ def only_polygons(g):
     return shapely.union_all(polys) if polys else None
 
 
-#Union des départements d'une académie
+#Union de plusieurs polygones en un seul
 def join_geojson(x, aca_dep, dict_dep_geom):
     geoms = [dict_dep_geom[d] for d in aca_dep.get(x, [])
              if dict_dep_geom.get(d) is not None]
@@ -61,28 +61,23 @@ def join_geojson(x, aca_dep, dict_dep_geom):
 def ids_manquants(df, level, dict_geom):
     return [x for x in list(df[df.level == level].originalId) if x not in list(dict_geom.keys())]
 
-#Communes
+#Communes - on créé un dictionnaire qui a comme clé le code commune et en valeur le polygone associé
 def get_com():
     com = gpd.read_file(COM_URL)
     com['originalId'] = com.loc[:,'code']
-    com.loc[:, 'geometry_com'] = com.loc[:, 'geometry'].apply(lambda g: json.loads(shapely.to_geojson(g)))
-
+    com['geometry_com'] = com.loc[:, 'geometry'].apply(lambda g: json.loads(shapely.to_geojson(g)))
     dict_com = dict(zip(com['originalId'], com['geometry_com']))
     return dict_com
 
-#Unités urbaines
+#Unités urbaines - on créé un dictionnaire qui a comme clé le code unité urbaine et en valeur le polygone associé
 def get_uu(df,dict_com):
-    headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.insee.fr/"}
-    contenu = requests.get(UU_URL, headers=headers, timeout=180).content   
-
-    with zipfile.ZipFile(io.BytesIO(contenu)) as z:
-        nom = [n for n in z.namelist() if n.endswith("com_uu2020_2026.zip") and "uu_" not in n][0]
-        zip_com = z.read(nom)  
-
-    df_com = gpd.read_file(io.BytesIO(zip_com))  
-    com_uu= df_com[['codgeo','uu2020']].drop_duplicates()
-    com_uu = pd.DataFrame(com_uu.groupby('uu2020')['codgeo'].apply(list)).reset_index()
-    com_uu = dict(zip(com_uu['uu2020'], com_uu['codgeo']))
+    #créé un dictionnaire où la clé est une unité urbaine et la valeur est une liste des communes qui la compose
+    com_uu = pd.DataFrame(requests.get(REF_GEO).json())
+    com_uu['com_id'] = com_uu.fields.apply(lambda x: x['com_code'])
+    com_uu['uu_id'] = com_uu.fields.apply(lambda x: str(x['uucr_id']).replace('UU','') if 'UU' in str(x['uucr_id']) else None )
+    com_uu = com_uu[['uu_id', 'com_id']].drop_duplicates()
+    com_uu = pd.DataFrame(com_uu.groupby('uu_id')['com_id'].apply(list)).reset_index()
+    com_uu = dict(zip(com_uu['uu_id'], com_uu['com_id']))
 
     uu = df[df.level == 'urbanUnity'][['originalId', 'geometry']] 
 
@@ -105,23 +100,21 @@ def get_uu(df,dict_com):
     return dict_aca
 
 
-#Départements
+#Départements - on créé un dictionnaire qui a comme clé le code département et en valeur le polygone associé
 def get_dep():
     dep = gpd.read_file(DEP_URL)
     dep['originalId'] = dep.code.apply(lambda x: str('D' + x.zfill(3)))
     dep.loc[:, 'geometry_dep'] = dep.loc[:, 'geometry'].apply(lambda g: json.loads(shapely.to_geojson(g)))
-
     dict_dep = dict(zip(dep['originalId'], dep['geometry_dep']))
     return dict_dep
 
 
-#Académies
+#Académies - on créé un dictionnaire qui a comme clé le code académie et en valeur le polygone associé
 def get_aca(df, dict_dep):
-    aca_dep = pd.read_json(ACA_DEP_URL)
-
+    #créé un dictionnaire où la clé est une académie et la valeur est une liste des départements qui la compose
+    aca_dep = pd.DataFrame(requests.get(REF_GEO).json())
     aca_dep['dep_id'] = aca_dep.fields.apply(lambda x: x['dep_id'])
     aca_dep['aca_id'] = aca_dep.fields.apply(lambda x: x['aca_id'])
-
     aca_dep = aca_dep[['aca_id', 'dep_id']].drop_duplicates()
     aca_dep = pd.DataFrame(aca_dep.groupby('aca_id')['dep_id'].apply(list)).reset_index()
     aca_dep = dict(zip(aca_dep['aca_id'], aca_dep['dep_id']))
@@ -147,14 +140,14 @@ def get_aca(df, dict_dep):
     return dict_aca
 
 
-#Régions
+#Régions - on créé un dictionnaire qui a comme clé le code région et en valeur le polygone associé
 def get_reg():
     reg = gpd.read_file(REG_URL)
     reg['code'] = reg.code.apply(lambda x: str('R' + x))
-
     gdf = reg[reg.code.apply(lambda x: x in REG_OUTRE_MER)].copy()
     gdf['geometry_reg'] = gdf.geometry.make_valid()
 
+    #R00 est une région de synthèse qui est constituée des colléctivités d'outres-mer
     reg = pd.concat([reg, gpd.GeoDataFrame({'code': ['R00']}, geometry=[gdf.geometry_reg.union_all()])], ignore_index=True)
     reg.loc[:, 'geometry_reg'] = reg.loc[:, 'geometry'].apply(lambda g: json.loads(shapely.to_geojson(g)))
 
@@ -162,7 +155,7 @@ def get_reg():
     return dict_reg
 
 
-#Pays
+#Pays - on créé un dictionnaire qui a comme clé le code ISO et en valeur le polygone associé
 def get_pays(df):
     world = gpd.read_file(WORLD_URL)
 
